@@ -42,8 +42,14 @@ if mist_hyper.is_file():
     text = mist_hyper.read_text()
     if MIST_MARKER not in text:
         errors.append("MistOS HyperPreference kernel tap is not patched")
-    if text.count("CitKernelTapLauncher.installMistKernelTapListener(kernel, SystemInfoUtils.getFullKernelVersion());") != 1:
+    old_hook = "CitKernelTapLauncher.installMistKernelTapListener(kernel, SystemInfoUtils.getFullKernelVersion());"
+    row_hook = "CitKernelTapLauncher.installMistKernelTapListener(kernelRow, kernel,"
+    if text.count(old_hook) + text.count(row_hook) != 1:
         errors.append("MistOS inline kernel hook missing or duplicated")
+    if "kernelRow.setOnClickListener(" in text:
+        errors.append("MistOS retains a competing kernel row click listener")
+    if row_hook in text and (not helper.is_file() or "installMistKernelTapListener(View target, TextView kernel," not in helper.read_text()):
+        errors.append("MistOS kernel row helper overload missing")
     if "CitKernelTapLauncher.showKernelDetails(" in text:
         errors.append("MistOS still opens the deprecated dialog")
     if "kernel.setOnClickListener(new View.OnClickListener()" in text:

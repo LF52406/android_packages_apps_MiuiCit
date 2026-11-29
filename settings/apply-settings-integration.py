@@ -66,6 +66,44 @@ def patch_mist_hyper_preference(path: Path) -> bool:
         "kernel, SystemInfoUtils.getFullKernelVersion());"
     )
 
+    # Current MistOS uses a clickable kernel row and an animated chevron.
+    row_hook = "CitKernelTapLauncher.installMistKernelTapListener(kernelRow, kernel,"
+    row_listener = "kernelRow.setOnClickListener("
+    if row_hook in text:
+        if (text.count(row_hook) != 1 or text.count(MIST_MARKER) != 1
+                or row_listener in text or hook in text):
+            die(f"duplicate or mixed MistOS kernel row integration: {path}")
+        return False
+    if row_listener in text:
+        old_row = """        kernelRow.setOnClickListener(v -> {
+            fullKernelVersion = !fullKernelVersion;
+            TransitionManager.beginDelayedTransition((ViewGroup) kernelRow.getParent(),
+                    new AutoTransition().setDuration(250));
+            kernel.setText(fullKernelVersion ? SystemInfoUtils.getFullKernelVersion()
+                    : DeviceInfoUtils.getFormattedKernelVersion(context));
+            chevron.animate().rotation(fullKernelVersion ? 180f : 0f).setDuration(300)
+                    .setInterpolator(new DecelerateInterpolator()).start();
+        });"""
+        new_row = """        // MiuiCit Mist kernel tap integration
+        chevron.setRotation(0f);
+        CitKernelTapLauncher.installMistKernelTapListener(kernelRow, kernel,
+                SystemInfoUtils.getFullKernelVersion(), () -> {
+                    TransitionManager.beginDelayedTransition((ViewGroup) kernelRow.getParent(),
+                            new AutoTransition().setDuration(250));
+                    chevron.animate().rotation(180f).setDuration(300)
+                            .setInterpolator(new DecelerateInterpolator()).start();
+                });"""
+        if text.count(old_row) != 1 or MIST_MARKER in text or hook in text:
+            die(f"unrecognized MistOS kernel row listener: {path}")
+        updated = text.replace(old_row, new_row, 1)
+        unused_state = "    private boolean fullKernelVersion = false;\n"
+        if unused_state in updated and updated.count("fullKernelVersion") == 1:
+            updated = updated.replace(unused_state, "", 1)
+        updated = add_java_import(
+            updated, "import com.android.settings.deviceinfo.CitKernelTapLauncher;")
+        path.write_text(updated)
+        return True
+
     if hook in text:
         # Already migrated: never leave behind a second listener or dialog.
         if (

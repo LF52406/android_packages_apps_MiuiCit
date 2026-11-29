@@ -39,7 +39,13 @@ public final class CitKernelTapLauncher {
      * additional rapid taps on the expanded text launch CIT.
      */
     public static void installMistKernelTapListener(TextView kernel, String fullKernelVersion) {
-        kernel.setOnClickListener(new View.OnClickListener() {
+        installMistKernelTapListener(kernel, kernel, fullKernelVersion, () -> {});
+    }
+
+    /** Current MistOS dispatches clicks through the entire kernel row. */
+    public static void installMistKernelTapListener(View target, TextView kernel,
+            String fullKernelVersion, Runnable beforeExpand) {
+        target.setOnClickListener(new View.OnClickListener() {
             private boolean expanded;
             private int additionalTaps;
             private long lastTapElapsedRealtime;
@@ -48,6 +54,7 @@ public final class CitKernelTapLauncher {
             public void onClick(View view) {
                 final long now = SystemClock.elapsedRealtime();
                 if (!expanded) {
+                    beforeExpand.run();
                     kernel.setText(fullKernelVersion);
                     expanded = true;
                     additionalTaps = 0;

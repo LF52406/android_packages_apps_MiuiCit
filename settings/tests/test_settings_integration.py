@@ -264,6 +264,41 @@ class SettingsIntegrationTest(unittest.TestCase):
             self.assertNotIn("AlertDialog", helper)
             self.assertIn("++additionalTaps == REQUIRED_INLINE_TAPS", helper)
 
+    def test_current_mistos_kernel_row_preserves_expansion_animation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fixture = """package com.mist.utils;
+import android.content.Context;
+import android.view.View;
+public class HyperPreference {
+    private boolean fullKernelVersion = false;
+    void bind(android.widget.TextView kernel) {
+        final View kernelRow = holder.findViewById(R.id.kernel_row);
+        final View chevron = holder.findViewById(R.id.kernel_chevron);
+        kernelRow.setOnClickListener(v -> {
+            fullKernelVersion = !fullKernelVersion;
+            TransitionManager.beginDelayedTransition((ViewGroup) kernelRow.getParent(),
+                    new AutoTransition().setDuration(250));
+            kernel.setText(fullKernelVersion ? SystemInfoUtils.getFullKernelVersion()
+                    : DeviceInfoUtils.getFormattedKernelVersion(context));
+            chevron.animate().rotation(fullKernelVersion ? 180f : 0f).setDuration(300)
+                    .setInterpolator(new DecelerateInterpolator()).start();
+        });
+    }
+}
+"""
+            write(root, MIST_HYPER, fixture)
+            run(APPLY, root)
+            run(CHECK, root)
+            code = (root / MIST_HYPER).read_text()
+            self.assertIn("installMistKernelTapListener(kernelRow, kernel,", code)
+            self.assertIn("new AutoTransition().setDuration(250)", code)
+            self.assertIn("chevron.animate().rotation(180f)", code)
+            self.assertNotIn("kernelRow.setOnClickListener(", code)
+            self.assertNotIn("private boolean fullKernelVersion", code)
+            self.assertIn("already applied; no changes", run(APPLY, root).stdout)
+            self.assertEqual(code, (root / MIST_HYPER).read_text())
+
     def test_legacy_controller_is_supported(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

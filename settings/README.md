@@ -50,3 +50,5 @@ packages/apps/MiuiCit/tools/setup-rom.sh device/xiaomi/mondrian/device.mk
 \`\`\`
 
 Run full setup only when product/framework integration is also required.
+
+Current MistOS About-phone uses `kernelRow` and a chevron instead of the old TextView listener. The installer recognizes the exact row layout, keeps its expansion transition and arrow animation, and counts the next five taps on the entire row. Older Settings layouts remain supported.
